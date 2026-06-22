@@ -1,0 +1,53 @@
+---
+title: "Ecosystem Components"
+description: "Breakdown of the microservices, workers, and clients that power VeraLabel."
+---
+
+The VeraLabel ecosystem is divided into four main components, each built with specialized technology stacks to isolate operational concerns.
+
+## Component Interaction Flow
+
+The diagram below maps the interaction cycle among the core components during a standard processing run:
+
+```mermaid
+graph TD
+    FE[1. Frontend Client] -- "Requests pre-signed URL" --> BE[2. Central Coordinator]
+    BE -- "Triggers splitting" --> Splitter[3. FastAPI Splitter]
+    Splitter -- "Saves split files" --> R2[(Cloudflare R2)]
+    Splitter -- "Registers tasks in bulk" --> BE
+    BE -- "Triggers image embedding" --> ML[4. SAM 2 ML Service]
+    ML -- "Saves embedding arrays" --> R2
+```
+
+## System Components
+
+<CardGroup cols={2}>
+  <Card title="Frontend Client (veralabel-frontend)" icon="desktop">
+    **Stack:** React, TypeScript, Vite, Tailwind CSS, Zustand.
+    
+    Powers the dashboard interfaces and workspace modules. Utilizes dynamic canvas viewport controls for visual data and real-time waveform builders for audio.
+  </Card>
+  <Card title="Central Coordinator (veralabel-backend)" icon="server">
+    **Stack:** Node.js, Express.js, MongoDB (Mongoose), Arcjet, Paystack.
+    
+    The central coordinator managing state transitions, database writes, payment validations, trust evaluations, and session token controls.
+  </Card>
+  <Card title="FastAPI Splitter (veralabel-splitter)" icon="python">
+    **Stack:** Python 3.11+, FastAPI, Uvicorn, Boto3, Motor.
+    
+    Processes CPU-heavy dataset manipulations. Unpacks zip datasets, generates task manifests, hashes records, and bundles completed consensus files for buyer downloads.
+  </Card>
+  <Card title="SAM 2 ML Service (vera_segment)" icon="microchip">
+    **Stack:** FastAPI, PyTorch, Meta Segment Anything 2 (SAM 2) Tiny model.
+    
+    Generates spatial masks and feature maps (`.npy` arrays) from raw image data, enabling "Click-to-Segment" capabilities.
+  </Card>
+</CardGroup>
+
+## Machine Learning Segment Pipeline
+
+The SAM 2 ML Service uses a **3-Stage Async Pipeline** to manage GPU resources sequentially:
+
+1. **Download Queue:** 8 concurrent async workers fetch raw image files via presigned GET URLs.
+2. **GPU Inference Queue:** A single sequential thread executes model inference to extract embeddings and immediately resets model state.
+3. **R2 Uploader Queue:** 32 concurrent async workers compress and save embeddings to R2 as `.npz` arrays.

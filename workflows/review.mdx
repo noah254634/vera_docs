@@ -1,0 +1,59 @@
+---
+title: "Review, Consensus & Assembly"
+description: "How annotations are audited, consensus is resolved, and final datasets are packaged."
+---
+
+After tasks are submitted, they undergo human or AI auditing before being compiled for the buyer.
+
+## The Review Pipeline
+
+<Steps>
+  <Step title="Audit Queue Allocation">
+    Completed submissions are loaded into the reviewer dashboard queue.
+  </Step>
+  <Step title="Quality Auditing">
+    Reviewers audit annotations and grade submission quality. Approved tasks update the wallet balance. Rejections return tasks to the marketplace queue.
+  </Step>
+  <Step title="Consensus Check">
+    If the project requires multi-annotator verification, the system runs consensus logic to check for alignment or flag tasks for senior adjudication.
+  </Step>
+  <Step title="Dataset Assembly">
+    When all dataset items are approved, the Python Splitter merges overlaps, calculates average bounding boxes, and packages annotations into a ZIP file.
+  </Step>
+  <Step title="Buyer Download">
+    The compiled ZIP is saved to R2, and a secure presigned link is generated for the buyer to retrieve the training data.
+  </Step>
+</Steps>
+
+## Consensus & Adjudication Flowchart
+
+Below is the logic tree applied to submitted tasks before they can be finalized for assembly:
+
+```mermaid
+graph TD
+    Submit[1. Task Submitted] --> Mode{Check Protocol Mode}
+    Mode -- "Single" --> ReviewQueue[2. Reviewer Audit Queue]
+    Mode -- "Double Blind" --> DoubleClaim[3. Claimed by Second Labeller]
+    DoubleClaim --> CheckMatch{Verify Overlaps & Ratings}
+    CheckMatch -- "Within Thresholds" --> ReviewQueue
+    CheckMatch -- "Conflict (Diff >= 2 or Low IoU)" --> Adjudication[4. Senior Adjudication Queue]
+    Adjudication --> Resolve[5. Senior Auditor Resolution]
+    Resolve --> ReviewQueue
+    ReviewQueue --> Final[6. Approved for Assembly]
+```
+
+## Consensus & Adjudication Policies
+
+VeraLabel supports three consensus modes configured per dataset:
+
+<CardGroup cols={3}>
+  <Card title="Single Annotator" icon="user">
+    A single labeller processes the task. Best for simple classifications or low-cost projects.
+  </Card>
+  <Card title="Double Blind" icon="user-group">
+    Two labellers process the task independently. The system matches outputs to confirm alignment.
+  </Card>
+  <Card title="Adjudication" icon="gavel">
+    If results differ (e.g. Bounding Box IoU overlaps are low or rating scores differ by 2+ points), the task is escalated to a Senior Annotator.
+  </Card>
+</CardGroup>

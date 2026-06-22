@@ -1,0 +1,95 @@
+---
+title: "Terms and Conditions of Service"
+description: "Master Service Agreement governing Buyers, Contributors, and Platform governance."
+---
+
+Welcome to **VeraLabel** (hereafter referred to as the "Platform" or "Service"), operated by VeraLabel.ai (hereafter referred to as the "Company"). This Master Service Agreement (hereafter referred to as the "Agreement") constitutes a legally binding contractual agreement entered into by and between the Company and any individual or entity accessing, registering, or utilizing the Service, including but not limited to Buyers and Contributors (each a "Party", and collectively, the "Parties").
+
+BY ACCESSING OR UTILIZING THE PLATFORM, YOU EXPRESSLY ACKNOWLEDGE AND AGREE TO BE BOUND BY ALL OF THE TERMS, CONDITIONS, AND COVENANTS CONTAINED HEREIN. IF YOU DO NOT AGREE TO THESE TERMS, YOU ARE STRONGLY ADVISED TO IMMEDIATELY CEASE AND DESIST ALL USE OF THE SERVICE.
+
+---
+
+## Section 1: Definitions
+
+As used in this Agreement, the following capitalized terms shall have the meanings ascribed to them below:
+
+* **"Buyer"** shall mean any corporate entity, research group, or individual user who registers a commercial account on the Platform to submit raw data for the purpose of procurement, structuring, annotation, or ML dataset refinement.
+* **"Contributor"** shall mean any registered user participating in the crowdsourced annotation pipeline, including but not limited to **Labellers** (who perform data classifications, transcriptions, and preference rankings) and **Reviewers** (who execute quality auditing and consensus review).
+* **"Consensus"** shall mean the mathematical and statistical thresholds (including bounding box Intersection over Union, and dimensional ratings variances) used to adjudicate alignment between multiple labellers on a single dataset.
+* **"Escrow"** shall mean the financial lock mechanism where the Buyer's payments are temporarily held by the Platform pending successful auditing and finalization of dataset tasks.
+* **"Task"** shall mean the individual unit of work (image, audio track, text prompt segment) registered in the Platform database and processed via Cloudflare R2 object storage.
+* **"Rolling Lock (TTL)"** shall mean the 4-hour time constraint applied to claimed batches of Tasks.
+
+---
+
+## Section 2: Account Registration, Vetting, and Security
+
+### 2.1 Eligibility and Role Allocation
+Users must submit true, accurate, and current profile records during registration. The Company reserves the unilateral right to restrict access, suspend accounts, or veto role promotions (e.g. from Trainee to Gold tier) based on performance reviews, location criteria, or compliance checks.
+
+### 2.2 Security of Credentials
+Users are solely responsible for preserving the confidentiality of their authentication tokens, passwords, and sessions. Any activity conducted under an account is deemed to be authorized by the account holder. The Platform shall not be liable for losses caused by unauthorized access.
+
+---
+
+## Section 3: Buyer Obligations and Financial Terms
+
+### 3.1 Dataset Ingestion and Escrow
+Upon uploading a dataset for custom processing, the Buyer agrees to fund an Escrow account corresponding to the invoice compiled by the Platform's [Pricing](/reference/database#13-system-rates-setup-pricing) engine. Funds shall remain in Escrow until:
+1. All task submissions have been audited and approved by Reviewers.
+2. The dataset has been successfully processed and assembled by the Platform Splitter.
+
+### 3.2 Invoice Rates & Multipliers
+Invoices are compiled based on:
+- **Base Rate:** Determined by task type (RLHF, Visual, Audio, Text).
+- **Overhead Multipliers:** Engineering cost (20%), Platform fee (15%), and Maintenance cost (25%).
+- **Volume Discounts:** Applied dynamically based on volume thresholds (Small, Medium, Large, Enterprise).
+
+### 3.3 Refund Exclusions
+Except as explicitly agreed in writing by the Company, all payments processed through integrated gateways (Paystack, Stripe, Flutterwave) are final, non-refundable, and non-reversible once dataset splitting or processing has commenced.
+
+---
+
+## Section 4: Contributor Terms, Performance, and Payouts
+
+### 4.1 Annotation Quality Standards
+Contributors covenant to execute annotations in strict compliance with the specifications, anti-patterns, and rubrics defined in the [DatasetInstruction](/reference/database#6-dataset-instruction-datasetinstruction) file associated with the task.
+
+### 4.2 Batch Claims and Rolling Locks
+To ensure progress is not stalled, Contributors agree to the following constraints:
+- **4-Hour TTL:** A claimed task batch must be completed and submitted within **4 hours**.
+- **Forfeiture:** Failure to submit within the 4-hour window results in the automatic revocation of the batch lock, forfeiture of the assignment, and return of the tasks to the public queue.
+
+### 4.3 Payout Disbursals
+Payouts are calculated based on completed and reviewer-approved tasks. Pending earnings are transferred to the Contributor’s wallet current balance post-audit. Disbursals are paid via mobile money (M-Pesa, Airtel Money) or bank transfer, subject to processing fees and regional withholding taxes.
+
+---
+
+## Section 5: Intellectual Property Rights & Data Ownership
+
+### 5.1 Raw Data Ownership
+The Buyer retains all right, title, and interest (including all patent, copyright, database, and trade secret rights) in and to all raw data uploaded to the Platform.
+
+### 5.2 Transfer of Annotated Results
+Upon final payment clearance from Escrow to the Platform:
+1. **Assignment:** All intellectual property rights in and to the completed human annotations are automatically assigned by the Contributors and the Platform to the Buyer.
+2. **Platform License:** The Buyer grants the Platform a non-exclusive, worldwide, royalty-free, perpetual license to store and cache the dataset within Cloudflare R2 solely for operational, auditing, and processing purposes.
+
+### 5.3 Platform IP
+The Platform retains all proprietary rights, titles, and interests in the software architectures, database schemas, code, machine learning pipelines, visual canvas interfaces, and pre-trained model checkpoints (such as SAM 2 configurations) utilized to perform the Services.
+
+---
+
+## Section 6: Limitation of Liability and Indemnification
+
+### 6.1 Disclaimer of Warranties
+THE PLATFORM AND SERVICES ARE PROVIDED ON AN "AS IS" AND "AS AVAILABLE" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT.
+
+### 6.2 Liability Caps
+IN NO EVENT SHALL THE COMPANY, ITS DIRECTORS, EMPLOYEES, OR AGENTS BE LIABLE TO ANY USER FOR SPECIAL, INDIRECT, INCIDENTAL, PUNITIVE, OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE USE OF, OR INABILITY TO USE, THE PLATFORM, EVEN IF FORESEEABLE. THE TOTAL AGGREGATE LIABILITY OF THE COMPANY SHALL NOT EXCEED THE TOTAL FEES PAID BY THE USER TO THE PLATFORM DURING THE THREE (3) MONTHS PRECEDING THE ACCRUAL OF THE CLAIM.
+
+---
+
+## Section 7: Governing Law and Dispute Resolution
+
+This Agreement shall be governed by, and construed in accordance with, the laws of the jurisdiction in which the Company is incorporated, without regard to conflict of law principles. Any dispute, controversy, or claim arising out of or relating to this Agreement, including its formation or breach, shall be settled by binding arbitration in accordance with the rules of the local Arbitration Association, and judgment on the award rendered by the arbitrator may be entered in any court having jurisdiction thereof.

@@ -1,0 +1,41 @@
+---
+title: "Introduction to VeraLabel"
+description: "VeraLabel establishes the data foundation for trustworthy, human-centered AI by treating training data as a governed, high-quality asset."
+---
+
+Most AI system failures do not originate in the models themselves; they start with **poor, biased, or unmanaged training data**. 
+
+VeraLabel solves this by providing a unified double-sided marketplace, data labeling workbench, and auditing ecosystem where humans actively shape model alignment.
+
+## High-Level Lifecycle
+
+The diagram below maps the primary lifecycle of a dataset from initial raw ingestion to its final consensus bundle:
+
+```mermaid
+graph LR
+    Upload[1. Raw Dataset Zip] --> Split[2. FastAPI Splitter]
+    Split --> Hashing[3. SHA-256 Split Bucket]
+    Hashing --> Workbench[4. Contributor Labeling]
+    Workbench --> Review[5. Quality Audit]
+    Review --> Consensus[6. Conflict Adjudication]
+    Consensus --> Assembly[7. Output Package Zip]
+```
+
+## Core Personas & Roles
+
+VeraLabel coordinates four main roles to govern and orchestrate training data quality:
+
+<CardGroup cols={2}>
+  <Card title="Buyers (AI Teams)" icon="briefcase">
+    Upload raw datasets, select labeling protocols (such as RLHF or audio transcription), configure custom guidelines, manage payment escrow, and retrieve verified, packaged datasets.
+  </Card>
+  <Card title="Labellers (Human-in-the-Loop)" icon="pen-to-square">
+    Claim task batches, annotate data using specialized workspace workbenches (Visual canvas, Audio waveforms, RLHF preferences), and progress through profiling tiers to earn rewards.
+  </Card>
+  <Card title="Reviewers (Auditors)" icon="clipboard-check">
+    Audit submitted annotations, adjudicate overlaps, grade contributor quality scores, and approve payout distributions or flag tasks for revision.
+  </Card>
+  <Card title="Admins (Platform Governors)" icon="user-gear">
+    Vet and promote user roles, override quality blocks, moderate datasets, set global pricing structures, and monitor system-wide telemetry.
+  </Card>
+</CardGroup>

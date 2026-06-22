@@ -1,0 +1,71 @@
+---
+title: "Dataset Ingestion"
+description: "How raw uploaded data is processed, split, and registered in the platform."
+---
+
+The ingestion workflow is optimized to handle massive files, register task metadata without database bloat, and perform deterministic dataset splitting.
+
+## Ingestion Step-by-Step
+
+<Steps>
+  <Step title="Upload Initiation">
+    The buyer initiates a dataset request in the dashboard. The frontend requests a pre-signed S3/R2 PUT URL from the Node.js backend.
+  </Step>
+  <Step title="Direct Storage Stream">
+    The browser streams the raw zip dataset directly to Cloudflare R2, avoiding load bottlenecks on the main Express server.
+  </Step>
+  <Step title="Trigger Splitter">
+    The frontend alerts the backend of completion. The Node server triggers the Python FastAPI Splitter (`veralabel-splitter`) to process the raw file.
+  </Step>
+  <Step title="Deduplication & Manifest Construction">
+    The splitter service extracts files, filters out duplicates, creates a manifest, and determines the train/validation/test splits.
+  </Step>
+  <Step title="Bulk Task Registration">
+    The splitter registers tasks in bulk to the Node.js coordinator, which saves metadata indexes in MongoDB.
+  </Step>
+  <Step title="Background Embedding Generation">
+    For visual datasets, the coordinator triggers the SAM 2 ML Service to generate spatial embeddings for immediate use in labeling.
+  </Step>
+</Steps>
+
+## Ingestion Pipeline Flow
+
+The sequence diagram below maps the network communications during the upload and ingestion phase:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Buyer
+    participant FE as Frontend (React)
+    participant BE as Backend (Node)
+    participant PY as Splitter (FastAPI)
+    participant R2 as Storage (R2)
+
+    Buyer->>FE: Upload raw Dataset ZIP
+    FE->>BE: POST /datasets/upload (Request pre-signed URL)
+    BE->>FE: Return pre-signed PUT URL
+    FE->>R2: Direct HTTP PUT (Raw file)
+    FE->>BE: POST /datasets/confirm (Verify metadata)
+    BE->>PY: Forward file key & Metadata
+    Note over PY: Extract, validate format,<br/>and generate manifest
+    PY->>R2: Stream & upload elements to /projects/...
+    PY->>BE: POST /tasks/create (Bulk Register)
+    Note over BE: Generate invoice &<br/>store Task records as 'pending'
+```
+
+## Deterministic Hashing & Splitting
+
+To ensure clean machine learning evaluations, datasets are split using a cryptographic hashing flow:
+
+```mermaid
+graph TD
+    Input[Incoming Task / Asset Key] --> Hash[SHA-256 Hashing]
+    Hash --> Mod[Modulo 100 Score: 0-99]
+    Mod -- "Scores 0 - 79 (80%)" --> Train[Train Split Bucket]
+    Mod -- "Scores 80 - 89 (10%)" --> Val[Validation Split Bucket]
+    Mod -- "Scores 90 - 99 (10%)" --> Test[Test Split Bucket]
+```
+
+<Note>
+This deterministic hash mapping guarantees that the same data item always lands in the same bucket across model training and evaluation cycles, preventing data leakage.
+</Note>

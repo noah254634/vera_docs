@@ -1,0 +1,53 @@
+---
+title: "System Architecture Overview"
+description: "A decoupled, multi-modal microservices system separating heavy workflows, database transactions, and human workbenches."
+---
+
+The platform decouples heavy ingestion processing, database orchestration, cloud edge storage, and frontend client views to achieve maximum throughput and reliability.
+
+## System Components & Data Flow
+
+Below is the blueprint illustrating how clients, microservices, and ML predictors connect. Note that all heavy zip extraction, line splitting, and package compilation tasks are dedicated to the FastAPI Splitter service:
+
+```mermaid
+graph TD
+    %% Clients
+    User([User / Browser]) <--> |HTTP/HTTPS| FE[VeraLabel Frontend - React/TS]
+    
+    %% Main Backend
+    FE <--> |REST API & SSE| BE[VeraLabel Backend - Node.js/Express]
+    BE <--> |Mongoose ODM| DB[(MongoDB)]
+    
+    %% Splitter Backend
+    BE --> |Trigger Split / Compile| Splitter[FastAPI Splitter - Python]
+    Splitter --> |Upload Assets & Bundles| R2[(Cloudflare R2 Bucket)]
+    Splitter --> |Bulk Register Tasks| BE
+    
+    %% ML Server
+    BE --> |Trigger Embedding Queue| ML[FastAPI SAM 2 ML Service - PyTorch]
+    ML --> |Fetch raw assets| R2
+    ML --> |Save embedding arrays| R2
+    ML --> |Send Callback Updates| BE
+    
+    %% Direct Browser Uploads
+    FE --> |Direct PUT Presigned URL| R2
+```
+
+## Architectural Design Principles
+
+To scale under millions of concurrent tasks, VeraLabel enforces four primary design rules:
+
+<CardGroup cols={2}>
+  <Card title="Asynchronous Processing" icon="rotate">
+    Computationally heavy workloads—like unpacking massive zip uploads, splicing audio waveforms, or running model inference—are offloaded to background microservices.
+  </Card>
+  <Card title="Direct Storage Access" icon="arrow-up-from-bracket">
+    Browsers upload raw datasets and completed annotations directly to Cloudflare R2 using short-lived pre-signed URLs, reducing bandwidth cost.
+  </Card>
+  <Card title="Transactional Resiliency" icon="shield-halved">
+    A failure in secondary workers, ML engines, or payment providers is safely quarantined, preventing system outages for active labellers.
+  </Card>
+  <Card title="Decoupled Operations" icon="network-wired">
+    Separating data mutation tasks from transactional operations allows the FastAPI Splitter to run high-performance background tasks without blocking web API requests.
+  </Card>
+</CardGroup>

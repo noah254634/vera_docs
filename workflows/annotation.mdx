@@ -1,0 +1,50 @@
+---
+title: "Annotation & Batch Management"
+description: "How tasks are grouped into batches, claimed, locked, and labeled."
+---
+
+Once a dataset is verified and invoiced, tasks enter the marketplace. Labellers claim and complete them using specialized workbenches.
+
+## Claiming & Labelling Steps
+
+<Steps>
+  <Step title="Batch Claiming">
+    Labellers browse the dashboard and claim available batches (groups of e.g. 50 tasks). The backend locks the batch for the user.
+  </Step>
+  <Step title="Asset Loading">
+    The client workbench fetches task metadata from the Node backend, which returns short-lived pre-signed URLs for assets in R2.
+  </Step>
+  <Step title="Labeling Tasks">
+    The labeller annotates the assets using modality-specific canvas tools (Visual bounding boxes, audio transcriptions, or RLHF preference grids).
+  </Step>
+  <Step title="Direct Result Upload">
+    When the batch is submitted, the frontend requests S3/R2 presigned PUT URLs and uploads completed JSON annotation files directly to R2.
+  </Step>
+  <Step title="State Finalization">
+    The client notifies the Node backend of successful uploads. The server saves the submission records and registers pending labeller earnings.
+  </Step>
+</Steps>
+
+## Task & Batch State Lifecycle
+
+The state transition diagram below illustrates the lifespan of a task/batch from initial creation to final payment approval:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Available: Dataset Ingested & Approved
+    Available --> InProgress: Labeller Claims Batch (Lock set)
+    InProgress --> Available: 4-Hour TTL Expiration (Lock revoked)
+    InProgress --> Submitted: Labeller uploads JSON to R2
+    Submitted --> Approved: Reviewer approves audit
+    Submitted --> Rejected: Reviewer rejects audit
+    Rejected --> Available: Task reset to pending
+    Approved --> [*]: Reward transferred to Wallet
+```
+
+## Rolling 4-Hour Locks
+
+To prevent work hoarding and project delays, all batch claims utilize strict locking mechanisms:
+
+<Warning>
+**4-Hour Expiry Window:** Active batches expire 4 hours after allocation. If the labeller does not complete the batch within this window, the backend revokes the locks, resets task states to `pending`, and returns the batch to the marketplace.
+</Warning>

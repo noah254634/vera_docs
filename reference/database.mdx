@@ -1,0 +1,402 @@
+---
+title: "Database Models Reference"
+description: "Exhaustive schemas and field definitions for all MongoDB collections in the Central Coordinator."
+---
+
+VeraLabel employs a detailed relational and metadata structure in MongoDB. Below is the Entity Relationship Diagram (ERD) illustrating model connections, followed by exact schemas.
+
+## Entity Relationship Diagram (ERD)
+
+```mermaid
+erDiagram
+    UserVera ||--o| Buyer : "userId"
+    UserVera ||--o| Labeller : "userId"
+    UserVera ||--o| Reviewer : "reviewerUserId"
+    Dataset }|--|| Buyer : "buyerId"
+    Task }|--|| Dataset : "datasetId"
+    Batch }|--|| Dataset : "datasetId"
+    Task }|--o| Batch : "batchId"
+    Submission }|--|| Task : "taskId"
+    Submission }|--|| Labeller : "submittedBy"
+    Invoice ||--|| Dataset : "datasetId"
+```
+
+## User, Roles & Actor Profiles
+
+<AccordionGroup>
+  <Accordion title="1. User Account (UserVera)" icon="user">
+    * **Path:** `src/modules/users/user.model.js`
+    * **Description:** Represents all registered users in the ecosystem (Labellers, Buyers, Reviewers, Admins).
+    * **Core Fields:**
+      - `name`: String (Required)
+      - `email`: String (Required, Unique)
+      - `password`: String (Required, excluded from default queries for security)
+      - `role`: String (Enum: `labeler`, `buyer`, `admin`, `superadmin`, `reviewer`; Default: `labeler`)
+      - `balance`: Number (Wallet balance; Default: `0`)
+      - `trustScore`: Number (Default: `0`)
+      - `isBlocked` / `isBanned` / `isSuspended`: Object tracking `status` (Boolean) and `reason` (String)
+      - `isVerified` / `isActive`: Boolean
+      - `userLocation`: Country, city, state, and `locationUpdatedAt` timestamp (used for local context auditing)
+      - `fcmToken`: String (for push notifications)
+      - `resetPasswordToken` / `resetPasswordExpire` / `passwordResetAttempts` / `lastPasswordResetAttemptAt` (for reset flows)
+  </Accordion>
+
+  <Accordion title="2. Buyer Profile (Buyer)" icon="briefcase">
+    * **Path:** `src/modules/buyer/buyer.model.js`
+    * **Description:** Extends the user model to house company billing info and spending logs.
+    * **Core Fields:**
+      - `userId`: ObjectId (Ref: `UserVera`, Required, Unique)
+      - `companyName`: String
+      - `industry`: String
+      - `billingAddress`: Street, city, state, zip, country
+      - `totalSpent`: Number (Default: `0`)
+      - `verificationStatus`: String (Enum: `unsubmitted`, `pending`, `approved`, `rejected`)
+      - `website` / `linkedin` / `companySize` / `intendedUseCase` / `adminNotes`
+  </Accordion>
+
+  <Accordion title="3. Labeller Profile (Labeller)" icon="user-pen">
+    * **Path:** `src/modules/labeller/labeller.model.js`
+    * **Description:** Manages labeller experience, certifications, active assignments, quality ratings, and payout balances.
+    * **Core Fields:**
+      - `userId`: ObjectId (Ref: `UserVera`, Required, Unique)
+      - `tier`: String (Enum: `Trainee`, `Bronze`, `Silver`, `Gold`; Default: `Trainee`)
+      - `isOnboarded`: Boolean
+      - `profile`: Location, age, gender, languages, timezone
+      - `expertise`: Skills, annotation types, tools, years of experience
+      - `performance`: Quality score, completion rate, reliability score, approval rate, total tasks assigned/completed
+      - `completedTasksLog`: Array tracking task entries with quality scores
+      - `earnings`: Total earned, current balance, pending, payouts tracking
+      - `currentAssignedTasks`: Array of active Task ObjectIds
+      - `training`: Completed tiers, progress, and certificates
+      - `status`: String (Enum: `active`, `inactive`, `suspended`, `banned`)
+      - `activityMetrics`: Last activity, login count, streaks
+      - `averageRating` & `reviews` array
+  </Accordion>
+
+  <Accordion title="4. Reviewer Profile (Reviewer)" icon="clipboard-check">
+    * **Path:** `src/modules/reviewer/reviewer.model.js`
+    * **Description:** Represents quality assurance auditors verifying human submissions.
+    * **Core Fields:**
+      - `reviewerUserId`: ObjectId (Ref: `UserVera`, Required)
+      - `expertiseAreas`: Array of Strings
+      - `assignedDatasetIds`: Array of Dataset ObjectIds
+      - `earnings`: Total, pending, paid
+      - `performanceMetrics`: Average rating, total reviews, approval rate
+      - `tasksreviewed`: Array of audited tasks (Ref: `ReviewTask`)
+      - `tier`: String (Enum: `bronze`, `silver`, `gold`, `platinum`)
+      - `geoLocations`: Country, region, city
+      - `DateOfBirth` / `gender` / `nationality` / `educationLevel` / `occupation`
+  </Accordion>
+</AccordionGroup>
+
+## Datasets & Annotation Rules
+
+<AccordionGroup>
+  <Accordion title="5. Ingested Dataset (Dataset)" icon="folder-open">
+    * **Path:** `src/modules/datasets/dataset.model.js`
+    * **Description:** The master record of a buyer's uploaded collection of tasks.
+    * **Core Fields:**
+      - `type`: String (Enum: `custom`, `marketplace`; Default: `marketplace`)
+      - `name` & `description`: String (Required)
+      - `version`: Number (Default: `1`)
+      - `price` & `exclusivePrice`: Number
+      - `datasetLabeler` / `exclusiveBuyer` / `assignedLabelerId`: References
+      - `metadata`: Number of records, dataType (image, text, audio, tabular), labels, sizeMB
+      - `datasetType`: String (Enum: `image`, `text`, `audio`, `video`, `RLHF`, `NLP`, `Tabular`)
+      - `datasetFormat`: String (Enum: `csv`, `json`, `xml`, `excel`, `jsonl`, `txt`, `wav`, `mp3`, `parquet`)
+      - `status`: String (Enum: `pending`, `processing`, `approved`, `rejected`, `awaiting_payment`, `in_progress`, `completed`, `cancelled`, etc.)
+      - `filePath` & `fileUrl`: String (Cloudflare R2 keys)
+      - `downloadUrl`: String (Compiled consensus ZIP bundle link)
+      - `buyerId` / `instructionId`: References (Ref: `Buyer`, `DatasetInstruction`)
+      - `maxLabellers`: Number (Default: `1`)
+      - `consensusIoU`: Number (adjudicated overlap threshold)
+  </Accordion>
+
+  <Accordion title="6. Dataset Instruction (DatasetInstruction)" icon="list-ol">
+    * **Path:** `src/modules/datasets/instruction.model.js`
+    * **Description:** Stores active rules, dimensional questions, rubrics, and AI auditing setups applied to a specific dataset.
+    * **Core Fields:**
+      - `datasetId`: ObjectId (Ref: `Dataset`, Required, Unique)
+      - `templateId`: ObjectId (Ref: `InstructionTemplate`)
+      - `version`: String (snapshot version)
+      - `buyerAnswers`: Array of questions and answers
+      - `rubrics`: Array of Rubric Items (tag, weight, severity, description, positive/negative examples)
+      - `goldenExamples`: Array of prompts/responses with correct answers and detailed explanations
+      - `edgeCases`: Array of triggers, guidance rules, and warning severities
+      - `scoringConfig`: Task type (preference vs dimensions), scoreDimensions, anchors, rationale requirements, character limits, tie parameters
+      - `adjudicationPolicy`: Annotation mode (Single vs Double vs Adjudication), conflict thresholds (e.g. difference >= 2 points), escalation paths
+      - `aiReviewConfig`: Boolean to activate LLM-based audit verification, modelName, custom prompts
+  </Accordion>
+
+  <Accordion title="7. Evaluation Protocol Template (InstructionTemplate)" icon="file-invoice">
+    * **Path:** `src/modules/datasets/instruction.model.js`
+    * **Description:** Master blueprint templates for instructions (e.g. Swahili cultural RLHF templates).
+    * **Core Fields:**
+      - `name`: String (Required, Unique)
+      - `domains`: Array of strings
+      - `languageRegion`: String (e.g. Swahili - Sheng)
+      - `buyerVisibleSummary` / `baseDirectives` / `antiPatterns`: Guidelines
+      - `rubrics` / `goldenExamples` / `edgeCases` / `scoringConfig` / `adjudicationPolicy` / `aiReviewConfig`
+      - `status`: String (Enum: `draft`, `published`, `archived`)
+  </Accordion>
+
+  <Accordion title="8. Dataset Version File (Version)" icon="code-branch">
+    * **Path:** `src/modules/datasets/dataset.version.model.js`
+    * **Description:** Maintains version records and direct file reference trails of dataset updates.
+    * **Core Fields:**
+      - `dataset`: ObjectId (Ref: `Dataset`, Required)
+      - `uploadedBy`: ObjectId (Ref: `UserVera`, Required)
+      - `fileUrl`: String (Required)
+      - `fileSize`: Number (Required)
+      - `version`: Number (Required)
+  </Accordion>
+
+  <Accordion title="9. Dataset Cost Invoice (Invoice)" icon="receipt">
+    * **Path:** `src/modules/datasets/invoice.model.js`
+    * **Description:** Detail of platform pricing computations generated when datasets are created.
+    * **Core Fields:**
+      - `datasetId`: ObjectId (Ref: `Dataset`, Required)
+      - `status`: String (Enum: `pending`, `completed`, `failed`)
+      - `taskType` / `rowsCount` / `currency` / `tier` / `unitRate`
+      - `breakdown`: items count, unitRate, basePrice, platform fees, engineering overheads, discounts
+      - `totalCost` / `basePrice` / `platformFee` / `engineeringCost` / `maintenanceCost`
+      - `calculatedAt` / `paidAt`
+  </Accordion>
+</AccordionGroup>
+
+## Task & Workflow Execution
+
+<AccordionGroup>
+  <Accordion title="10. Data Task Reference (Task)" icon="location-dot">
+    * **Path:** `src/modules/tasks/task.model.js`
+    * **Description:** Metadatabase index of individual items to label. Contains no raw payload to prevent DB bloat.
+    * **Core Fields:**
+      - `taskId`: String (Unique key)
+      - `taskName`: String
+      - `r2_datasetUrl`: String (Root dataset folder in R2)
+      - `r2_input_taskRef`: String (Path to raw task payload JSON in R2)
+      - `r2_task_resultRef`: String (Path to final completed result JSON in R2)
+      - `datasetId` & `batchId`: References
+      - `contentType` / `taskType`: String (Enum: `image`, `audio`, `video`, `text`)
+      - `split`: String (Enum: `train`, `validation`, `test`; Default: `train`)
+      - `status`: String (Enum: `pending`, `in_progress`, `submitted`, `rejected`, `verified`, `flagged`)
+      - `assignedTo`: Array of Labeller ObjectIds
+      - `resultMetadata`: Size (Bytes), SHA-256 hash, upload timestamp
+      - `isVerified`: Boolean
+      - `verifiedBy` / `verificationScore` / `rejectionReason`
+  </Accordion>
+
+  <Accordion title="11. Work Claim Batch (Batch)" icon="cubes">
+    * **Path:** `src/modules/tasks/task.batch.model.js`
+    * **Description:** Collects sets of tasks for user claims, maintaining rolling locks.
+    * **Core Fields:**
+      - `batchId`: String (Unique key)
+      - `datasetId`: ObjectId (Ref: `Dataset`, Required)
+      - `tasks`: Array of Task ObjectIds (Ref: `Task`)
+      - `totalTasks` & `completedTasks`: Number
+      - `status`: String (Enum: `available`, `in_progress`, `completed`, `flagged`, `expired`)
+      - `assignedTo`: Array of Labeller ObjectIds
+      - `assignedAt` & `expiresAt`: Date (Time limits trigger batch revocation)
+      - `labellerAssignments`: Array tracking assignment timestamps, expiry times, and individual labeller IDs
+      - `labellingMethod`: String (Enum: `rlhf`, `classification`, `annotation`, `transcription`)
+      - `priority` & `maxLabellers`
+  </Accordion>
+
+  <Accordion title="12. Task Submission (Submission)" icon="paper-plane">
+    * **Path:** `src/modules/tasks/task.submission.model.js`
+    * **Description:** Tracks labeled outputs uploaded to R2, showing review status.
+    * **Core Fields:**
+      - `submissionId`: String (Required, Unique)
+      - `taskId` (Ref: `Task`) / `datasetId` (Ref: `Dataset`) / `batchId` (Ref: `Batch`)
+      - `submittedBy`: ObjectId (Ref: `Labeller`, Required)
+      - `r2_output_key`: String (Path to results JSON in R2)
+      - `status`: String (Enum: `submitted`, `under_review`, `approved`, `rejected`, `needs_revision`)
+      - `verificationScore`: Number
+      - `aiReview`: JSON audit stats (verdict, modelVersion, confidenceScore, reviewedAt)
+      - `humanReview`: Auditor audit details (reviewedBy, verdict, notes, reviewedAt)
+      - `isExportable`: Boolean (indicates if the submission passed validation)
+  </Accordion>
+
+  <Accordion title="13. System Rates Setup (Pricing)" icon="chart-simple">
+    * **Path:** `src/modules/tasks/pricing.model.js`
+    * **Description:** Dynamic base rates and cost multipliers used to compile invoices.
+    * **Core Fields:**
+      - `taskType`: String (Enum: `rlhf`, `images`, `videos`, `audio`, `text`, `code`, Required, Unique)
+      - `baseRate`: Number (Required)
+      - `tierMultipliers`: Discount multipliers matching project scopes (small, medium, large, enterprise)
+      - `costMultipliers`: Margins (engineering, platform, maintenance fees)
+      - `volumeThresholds`: Definition of volume brackets
+      - `specialRules`: Discount validation rules (min/max bounds, timeline dates)
+      - `createdBy` / `updatedBy`: References
+      - `priceHistory`: Array tracking historical audit snapshots on change
+  </Accordion>
+
+  <Accordion title="14. Edge Worker Session (TaskProgressSession)" icon="spinner">
+    * **Path:** `src/modules/tasks/task.progress.model.js`
+    * **Description:** Progress stream tracking database records used by background handlers.
+    * **Core Fields:**
+      - `sessionId`: String (Format: `projectId:datasetId`, Unique)
+      - `projectId` / `datasetId`: String (Required)
+      - `startTime` & `endTime`: Date
+      - `events`: Array of progress events (type, severity, message, metadata, timestamp, serverReceivedAt, eventIndex)
+      - `eventMetrics`: counts of processed, errors, warnings, checkpoints
+      - `status`: String (Enum: `processing`, `completed`, `failed`)
+      - `completionSummary`: Mixed JSON
+      - `lastUpdate`: Date
+  </Accordion>
+</AccordionGroup>
+
+## Financial Transactions
+
+<AccordionGroup>
+  <Accordion title="15. Transaction Log (Payment)" icon="credit-card">
+    * **Path:** `src/modules/payments/models/payment.model.js`
+    * **Description:** Payment transactions logged during checkout.
+    * **Core Fields:**
+      - `order`: ObjectId (Ref: `Order`, Required)
+      - `payerUserId`: ObjectId (Ref: `UserVera`, Required)
+      - `provider`: String (Enum: `paystack`, `stripe`, `flutterwave`)
+      - `reference`: String (Unique, Required)
+      - `amount` & `currency`: Number, String
+      - `status`: String (Enum: `initialized`, `pending`, `completed`, `payment_failed`, `refunded`, `cancelled`)
+      - `purpose`: String (Enum: `dataset_purchase`, `subscription`, `credits`, `custom_job`, `dataset_request_escrow`)
+      - `redirectUrl` & `metadata`: Strings/Objects
+      - `fees`: Provider and platform fees
+      - `verifiedAt`: Date
+  </Accordion>
+
+  <Accordion title="16. Outward Payment (Payout)" icon="money-bill-transfer">
+    * **Path:** `src/modules/payments/models/payout.model.js`
+    * **Description:** Wallet payout transactions dispatched to contributors.
+    * **Core Fields:**
+      - `recipientUserId`: ObjectId (Ref: `User`, Required)
+      - `provider`: String (Enum: `paystack`, `stripe`)
+      - `providerTransferId`: String
+      - `amount` & `currency`: Number, String
+      - `method`: String (Enum: `bank_transfer`, `mobile_money`)
+      - `destination`: Bank details or mobile money info (M-Pesa, Airtel networks)
+      - `status`: String (Enum: `queued`, `processing`, `paid`, `failed`)
+      - `processedAt` / `scheduledFor`: Date
+  </Accordion>
+
+  <Accordion title="17. Wallet Ledger Accounting (LedgerEntry)" icon="scale-balanced">
+    * **Path:** `src/modules/payments/models/ledgerEntry.model.js`
+    * **Description:** Financial statements tracking every balance adjustment.
+    * **Core Fields:**
+      - `userId`: ObjectId (Ref: `User`, Required)
+      - `type`: String (Enum: `payment_in`, `earning`, `platform_fee`, `payout_out`, `adjustment`)
+      - `amount` & `currency`: Number, String
+      - `relatedModel`: String (Enum: `Payment`, `Payout`, `Job`, `Adjustment`)
+      - `relatedId`: ObjectId
+      - `balanceBefore` & `balanceAfter`: Number (Required)
+  </Accordion>
+
+  <Accordion title="18. Marketplace Order (Order)" icon="basket-shopping">
+    * **Path:** `src/modules/marketplace/order.model.js`
+    * **Description:** Purchase requests logged on the marketplace.
+    * **Core Fields:**
+      - `orderNumber`: String (Required, Unique)
+      - `reference`: String (Required, Unique)
+      - `buyerId` (Ref: `Buyer`) / `datasetId` (Ref: `Dataset`) / `paymentId` (Ref: `Payment`)
+      - `status`: String (Enum: `pending`, `approved`, `rejected`)
+      - `totalPrice`: Number (Required)
+  </Accordion>
+
+  <Accordion title="19. Custom Dataset Request (DatasetForBuyer)" icon="hand-holding-dollar">
+    * **Path:** `src/modules/marketplace/request.model.js`
+    * **Description:** Tracks custom dataset requests created on the buyer portal.
+    * **Core Fields:**
+      - `buyerId`: ObjectId (Ref: `Buyer`, Required)
+      - `domain` / `description` / `volume` / `format` / `timeline`
+      - `budget` & `fileUrl`: Number, String
+      - `status`: String (Enum: `pending`, `awaiting_payment`, `in_progress`, `completed`, `cancelled`)
+      - `invoice`: Deep nested object reflecting Invoice schema costs (unitRates, multiplier overrides, platform cuts)
+      - `itemsCompleted`: Number
+      - `assignedLabelerId`: ObjectId (Ref: `UserVera`)
+      - `downloadUrl` & `datasetId`: References
+  </Accordion>
+</AccordionGroup>
+
+## Contributor Onboarding & Training
+
+<AccordionGroup>
+  <Accordion title="20. Training Article (TrainingMaterial)" icon="book-open">
+    * **Path:** `src/modules/onboarding/model/onboarding.articles.js`
+    * **Description:** Training documents for the labeller onboarding program.
+    * **Core Fields:**
+      - `title`: String (Required)
+      - `content`: String (Required)
+      - `difficulty`: String (Enum: `beginner`, `advanced`, `pro`)
+  </Accordion>
+
+  <Accordion title="21. Certification Question (Quiz)" icon="circle-question">
+    * **Path:** `src/modules/onboarding/model/onboarding.quizzes.js`
+    * **Description:** Multiple-choice quiz questions used to test and tier-promote labellers.
+    * **Core Fields:**
+      - `quizId`: String (Required)
+      - `difficulty`: String (Enum: `beginner`, `advanced`, `pro`)
+      - `question`: String (Required)
+      - `options`: Array of Strings (Required)
+      - `correctAnswer`: String (Required)
+  </Accordion>
+
+  <Accordion title="22. Assessment Attempt (AssessmentAttempt)" icon="signature">
+    * **Path:** `src/modules/onboarding/model/assessment.attempt.js`
+    * **Description:** Logs user attempts and score evaluations on certification quizzes.
+    * **Core Fields:**
+      - `userId`: ObjectId (Ref: `UserVera`, Required)
+      - `quizId`: String (Required)
+      - `answers`: Array of question references, selected answers, and correct indicators
+      - `score`: Number (Required)
+      - `passed` & `completed`: Boolean
+  </Accordion>
+</AccordionGroup>
+
+## Governance & Telemetry Audits
+
+<AccordionGroup>
+  <Accordion title="23. Core Settings (Settings)" icon="sliders">
+    * **Path:** `src/modules/admin/models/settings.model.js`
+    * **Description:** Configuration values, such as threshold marks for tier promotion.
+    * **Core Fields:**
+      - `key`: String (Enum: `promotionThresholds`, Required, Unique)
+      - `value`: Mixed Schema (Required)
+      - `description`: String
+      - `updatedBy`: Ref UserVera
+  </Accordion>
+
+  <Accordion title="24. IP Activity Log (GeoAccessLog)" icon="shield-virus">
+    * **Path:** `src/modules/admin/models/geoAccessLog.model.js`
+    * **Description:** Logs unique access details. Uses a MongoDB TTL index to auto-delete records after 7 days of inactivity.
+    * **Core Fields:**
+      - `ip`: String (Required, Unique)
+      - `country` & `city` & `timezone`: Location context details
+      - `coordinates`: Array of Numbers
+      - `lastPath` & `lastMethod` & `userAgent`
+      - `hits`: Number
+      - `isBlocked`: Boolean
+      - `lastAccess`: Date (purges log entry 7 days after this value)
+  </Accordion>
+
+  <Accordion title="25. API Request Audit (GeoRequestAudit)" icon="receipt">
+    * **Path:** `src/modules/admin/models/geoRequestAudit.model.js`
+    * **Description:** Chronological request log audits containing IP geo telemetry. Uses a TTL index to auto-delete after 7 days.
+    * **Core Fields:**
+      - `ip`: String (Required)
+      - `userId` (Ref: `UserVera`) & `userRole`
+      - `country` & `city` & `timezone`
+      - `path` & `method` & `statusCode`
+      - `isBlocked`: Boolean
+      - `timestamp`: Date (purges log entry 7 days after this value)
+  </Accordion>
+
+  <Accordion title="26. Push Notifications (Notification)" icon="bell">
+    * **Paths:** `src/modules/notifications/notification.model.js` & `src/modules/marketplace/notification.model.js`
+    * **Description:** Tracks read/unread notification events pushed to buyers or labellers.
+    * **Core Fields:**
+      - `userId` / `buyerId`: References
+      - `title` & `body` / `message`: Content strings
+      - `data` / `relatedEntityId`: metadata map for in-app redirection
+      - `read` / `isRead`: Boolean (Default: `false`)
+  </Accordion>
+</AccordionGroup>

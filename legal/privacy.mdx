@@ -1,0 +1,84 @@
+---
+title: "Privacy Policy"
+description: "Data privacy agreement, data collection disclosures, and user compliance protocols."
+---
+
+VeraLabel (hereafter referred to as the "Platform" or "Service"), operated by VeraLabel.ai (hereafter referred to as the "Company", "We", "Us", or "Our"), is committed to protecting the privacy, confidentiality, and security of the personal data of its users, including Buyers and Contributors (collectively, "Users" or "You"). 
+
+This Privacy Policy governs the collection, processing, storage, disclosure, and retention of personal data and metadata generated through your use of the Platform, in accordance with applicable regional and international data protection laws, including but not limited to the General Data Protection Regulation (GDPR) and the California Consumer Privacy Act (CCPA).
+
+---
+
+## 1. Information We Collect
+
+We collect information directly from you, automatically through your interactions with the Service, and through third-party services as detailed below:
+
+### 1.1 Information Provided Voluntarily
+* **Account Credentials:** Name, email address, password, profile photograph, and contact information.
+* **Contributor Demographics:** Date of birth, gender, nationality, spoken languages, and levels of education or occupation (used specifically for dataset allocation audits).
+* **Payment Telemetry:** Bank routing details, mobile money account numbers (M-Pesa, Airtel Money), billing addresses, and tax identifiers.
+* **Company Profiles:** Company name, website, LinkedIn profile link, company size, and intended AI training use cases (for Buyers).
+
+### 1.2 Information Collected Automatically
+* **Security & Routing Audits:** Client IP addresses, browser user agent strings, HTTP methods, access paths, and timestamps.
+* **Geolocation Metadata:** Latitude, longitude, country, state, and city coordinates obtained via geographic routing filters (used to enforce regional compliance and verify local context qualifications).
+* **Platform Operations:** Active workspace interaction logs, zoom/pan scale coordinates, waveform playback history, text rationale lengths, and quiz assessment attempts.
+
+---
+
+## 2. Processing and Usage of Personal Data
+
+We process your personal data under the following legal bases and for the specified business purposes:
+
+```mermaid
+graph TD
+    Data[1. Collected Data] --> Backend{Coordinator Engine}
+    Backend --> |Consent & Performance| Payouts[Wallet Payouts & Tax Logs]
+    Backend --> |Legitimate Interest| Security[GeoAudits & Arcjet Shields]
+    Backend --> |Consent| Match[Auditing & Contributor Tiering]
+```
+
+* **To Perform the Contractual Service:** To verify and allocate claimed batches, calculate task rewards, process wallet transactions, settle invoices, and execute payout transfers.
+* **To Protect Platform Security:** To log IP geolocation histories, run bot filtering, block malicious exploits via `@arcjet/node` shields, and track account bans or blocks.
+* **For Compliance and Quality Controls:** To audit contributor trust scores, confirm regional linguistic credentials, evaluate onboarding quiz passes, and enforce strict dataset instructions.
+
+---
+
+## 3. Data Storage and Retention Policies
+
+We enforce strict data isolation protocols to protect your information:
+
+### 3.1 Task and User Payload Partitioning
+* **Metadata Store:** System transactions, account balances, user tiers, and task mapping references are stored in our secure, centralized MongoDB instance.
+* **Binary Store:** Raw dataset files (images, audio waveforms, text rows) and completed labeller submissions are held in Cloudflare R2 object storage.
+* **Task Storage Sanitization:** No raw task contents are written to the database; data transfers are executed on the client side using secure, short-lived presigned URLs.
+
+### 3.2 Purging and TTL (Time to Live)
+We implement automated time-to-live indexes to restrict data retention on audits:
+
+<Warning>
+**7-Day TTL Expiration:** Security tracking logs—specifically [GeoAccessLog](/reference/database#24-ip-activity-log-geoaccesslog) and [GeoRequestAudit](/reference/database#25-api-request-audit-georequestaudit)—are automatically deleted from MongoDB 7 days after the log creation date.
+</Warning>
+
+---
+
+## 4. Disclosure and Transfer of Information
+
+We do not sell your personal data. We only share personal data with trusted third parties under strict confidentiality terms:
+
+* **Payment Processors:** Financial information is shared directly with integrated payment gateways (Paystack, Stripe, Flutterwave) to initiate and settle payments.
+* **Buyers:** Anonymized contributor identifiers (demographic tiers and expertise levels) may be attached to completed datasets delivered to Buyers for the purpose of machine learning data validation.
+* **Legal Compliance:** We may disclose your information to legal authorities if required to do so by court order, law, or regulatory guidelines.
+
+---
+
+## 5. Your Rights and Choices
+
+In accordance with global privacy frameworks, you retain the following rights regarding your personal data:
+
+* **Access and Portability:** You have the right to request copies of the personal data we hold about you.
+* **Rectification:** You may request correction of inaccurate or incomplete personal records.
+* **Erasure ("Right to be Forgotten"):** You may request that we delete your account and associated personal profiles, subject to regulatory retention obligations (such as payment invoice tax records).
+* **Withdrawal of Consent:** You may withdraw consent for geographic tracking at any time, which may limit your access to certain location-dependent dataset task queues.
+
+To exercise any of these rights, please submit an official request to our Data Protection Officer at `privacy@veralabel.ai`.
